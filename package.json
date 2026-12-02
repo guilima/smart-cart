@@ -1,0 +1,25 @@
+{
+  "name": "smart-cart-backend",
+  "version": "1.0.0",
+  "description": "DDD Modular Monolith Backend for Smart Cart Price Comparison",
+  "main": "dist/index.js",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "start": "node dist/index.js"
+  },
+  "devDependencies": {
+    "@amiceli/vitest-cucumber": "^8.0.0",
+    "@types/node": "^24.19.4",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5"
+  }
+}

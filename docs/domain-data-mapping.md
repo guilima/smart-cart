@@ -21,8 +21,8 @@ A global barcode is optional evidence when actually present and reliable. It is 
 | Column | Type | Key | Description |
 |---|---|---|---|
 | `id` | VARCHAR(64) | PK | Catalog-owned MerchantId |
-| `cnpj` | VARCHAR(14) | UNIQUE | Complete branch CNPJ, digits only |
-| `name` | VARCHAR(255) | | Legal or public-facing name |
+| `cnpj` | VARCHAR(14) | UNIQUE, NOT NULL | Complete branch CNPJ, digits only |
+| `name` | VARCHAR(255) | NOT NULL | Legal or public-facing name |
 | `street` | VARCHAR(255) | | Current known street/address |
 | `number` | VARCHAR(30) | | Current known address number |
 | `complement` | VARCHAR(100) | | Optional current complement |
@@ -57,7 +57,7 @@ The initial model allows one current confirmed Product association per PurchaseI
 | `user_id` | VARCHAR(64) | | Owner identifier |
 | `merchant_id` | VARCHAR(64) | | Opaque Catalog MerchantId |
 | `purchase_date` | TIMESTAMP | | Transaction date/time |
-| `total_amount` | DECIMAL(10,2) | | Sum of line totals |
+| `total_amount` | DECIMAL(10,2) | | Total amount reported by the purchase source document |
 | `status` | VARCHAR(50) | | Processing/registration state |
 | `source` | VARCHAR(50) | | Registration channel through which the Purchase was captured, e.g. NFC-e, website, manual. |
 | `street` | VARCHAR(255) | | Historical transaction location |

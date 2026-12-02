@@ -185,10 +185,10 @@ describeFeature(feature, ({ BeforeEachScenario, Background, Scenario }) => {
       expect(executionError).not.toBeNull();
     });
 
-    And('the error should indicate that the unit price must be greater than zero', async () => {
+    And('the error should indicate that the purchase total amount must be required', async () => {
       // Verifying the expected domain error message.
       expect(executionError.message).toBe(
-        'The unit price of the product must be a finite number greater than zero'
+        'A valid purchase total amount is required'
       );
     });
   });

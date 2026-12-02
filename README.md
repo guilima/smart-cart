@@ -54,7 +54,7 @@ Smart Cart is engineered as a **Modular Monolith** based on DDD and explicit Bou
 
 * **Purchase identity:** Purchase generates and owns `PurchaseId` and a stable `PurchaseItemId` for each receipt line.
 * **Product identity:** Catalog generates and owns `ProductId` only when a product identity is resolved or a distinct Product is deliberately created.
-* **Merchant identity:** Catalog identifies a specific merchant branch by its complete 14-digit CNPJ. The eight-digit CNPJ root may be derived at runtime to discover related branches; a separate `MerchantGroup` entity is not required.
+* **Merchant identity:** A Merchant requires a non-empty name and a complete, valid 14-digit CNPJ for registration. The complete CNPJ uniquely identifies a specific merchant branch. The eight-digit CNPJ root may be derived at runtime to discover related branches; a separate `MerchantGroup` entity is not required.
 * **Product matching:** Merchant SKU, CNPJ/CNPJ root, descriptions, brand, package size, and other available attributes are evidence for candidate discovery—not automatic proof of global product identity.
 * **Deferred resolution:** A PurchaseItem may remain unresolved. Failure to find a candidate does not, by itself, prove that a new Product should be created.
 * **Association ownership:** Catalog owns `PurchaseItemProductAssociation`, supporting lookup from `ProductId` to `PurchaseItemIds` and from `PurchaseItemId` to `ProductId`. PurchaseItem does not store ProductId.
@@ -80,41 +80,53 @@ Smart Cart is engineered as a **Modular Monolith** based on DDD and explicit Bou
 The following diagram shows the intended separation between purchase registration and product identity resolution. The purchase can be committed even when one or more receipt lines do not yet have a confirmed Product identity.
 
 ```text
- 📱 Flutter Client             🛒 Purchase Context              📚 Catalog Context
-        │                              │                                │
-        │ 1. Submit purchase data      │                                │
-        │   (receipt / NFC-e facts)    │                                │
-        │─────────────────────────────►│                                │
-        │                              │                                │
-        │                              │ 2. Resolve Merchant by CNPJ    │
-        │                              │───────────────────────────────►│
-        │                              │                                │
-        │                              │ 3. Find or create Merchant;    │
-        │                              │    refresh valid current data   │
-        │                              │◄───────────────────────────────│
-        │                              │                                │
-        │                              │ 4. Create Purchase and         │
-        │                              │    PurchaseItems with stable   │
-        │                              │    PurchaseItemIds             │
-        │                              │                                │
-        │                              │ 5. Validate and persist        │
-        │                              │    historical purchase facts   │
-        │                              │                                │
-        │◄─────────────────────────────│                                │
-        │   Purchase registered        │                                │
-        │                              │                                │
-        │              Later / independently                            │
-        │                              │                                │
-        │                              │ 6. Submit unresolved references│
-        │                              │    for identity resolution     │
-        │                              │───────────────────────────────►│
-        │                              │                                │
-        │                              │ 7. Evaluate available evidence │
-        │                              │    and candidate Products      │
-        │                              │                                │
-        │                              │ 8. Record accepted association │
-        │                              │    PurchaseItemId ↔ ProductId  │
-        │                              │                                │
+ 📱 Flutter Client       ⚙️ Application Layer       🛒 Purchase Context       📚 Catalog Context
+        │                         │                         │                         │
+        │ 1. Submit purchase data │                         │                         │
+        │  (receipt / NFC-e facts)│                         │                         │
+        │────────────────────────►│                         │                         │
+        │                         │                         │                         │
+        │                         │ 2. Resolve Merchant     │                         │
+        │                         │    by CNPJ              │                         │
+        │                         │──────────────────────────────────────────────────►│
+        │                         │                         │                         │
+        │                         │ 3. Find or create       │                         │
+        │                         │    Merchant; refresh    │                         │
+        │                         │    valid current data   │                         │
+        │                         │◄──────────────────────────────────────────────────│
+        │                         │                         │                         │
+        │                         │ 4. Register Purchase    │                         │
+        │                         │    using MerchantId     │                         │
+        │                         │────────────────────────►│                         │
+        │                         │                         │                         │
+        │                         │                         │ 5. Create Purchase and  │
+        │                         │                         │    PurchaseItems with   │
+        │                         │                         │    stable PurchaseItemIds
+        │                         │                         │                         │
+        │                         │                         │ 6. Validate and persist │
+        │                         │                         │    historical purchase  │
+        │                         │                         │    facts                │
+        │                         │                         │                         │
+        │                         │ 7. Purchase registered  │                         │
+        │◄────────────────────────│◄────────────────────────│                         │
+        │                         │                         │                         │
+        │              Later / independently                │                         │
+        │                         │                         │                         │
+        │                         │ 8. Submit unresolved    │                         │
+        │                         │    references for       │                         │
+        │                         │    identity resolution  │                         │
+        │                         │──────────────────────────────────────────────────►│
+        │                         │                         │                         │
+        │                         │                         │                         │
+        │                         │                         │                         │ 9. Evaluate available
+        │                         │                         │                         │    evidence and
+        │                         │                         │                         │    candidate Products
+        │                         │                         │                         │
+        │                         │                         │                         │ 10. Record accepted
+        │                         │                         │                         │     association
+        │                         │                         │                         │     PurchaseItemId ↔
+        │                         │                         │                         │     ProductId
+        │                         │                         │                         │
 ```
 
 The diagram is conceptual: it does not prescribe a queue, worker, scheduler, or specific execution technology for Catalog identity-resolution processing. Those implementation details remain outside the decisions currently established by the ADRs.
@@ -166,15 +178,12 @@ smart-cart/
 │
 ├── docs/                                # Project Documentation & Engineering Decisions
 │   ├── adr/                             # Architecture Decision Records
-│   │   ├── README.md                    # Master ADR index and decision ledger
+│   │   ├── summary.md                    # Master ADR index and decision ledger
 │   │   ├── 0001-context-separation.md   # Bounded Context isolation via Modular Monolith
 │   │   ├── 0002-query-segregation.md    # Cross-context query orchestration strategy
 │   │   ├── 0003-technology-stack.md     # Backend and frontend technology decisions
-│   │   ├── 0004-dynamic-catalog-population.md # Product identity resolution and catalog evolution
-│   │   ├── 0005-merchant-identity-via-cnpj.md # Merchant identity and CNPJ-based resolution
-│   │   ├── 0006-automated-bdd-test-harness.md # Automated BDD testing strategy
-│   │   ├── 0007-infrastructure-environment-segregation.md # Environment and repository strategy
-│   │   └── 0008-purchase-item-product-association.md # Catalog-owned association between purchase items and products
+│   │   ├── 0004-product-identity-resolution.md # Product identity resolution and catalog evolution
+│   │   └── ...
 │   │
 │   └── domain-data-mapping.md           # Domain entities, data ownership, and logical data relationships
 │
@@ -195,7 +204,7 @@ smart-cart/
 │       ├── application/                 # Catalog use cases, identity resolution, and association workflows
 │       └── infrastructure/              # Catalog persistence adapters and external technical integrations
 │
-├── .mise.toml                           # Local development runtime and tool version configuration
+├── mise.toml                           # Local development runtime and tool version configuration
 ├── package.json                         # Backend dependencies and development/test scripts
 ├── package-lock.json                    # Locked dependency tree for reproducible installations
 ├── tsconfig.json                        # TypeScript compiler configuration and strict type-checking rules
@@ -267,5 +276,6 @@ The architectural decisions are maintained as a sequential, reviewable record:
 | [0006](./docs/adr/0006-automated-bdd-test-harness.md) | Automated BDD Test Harness via Vitest Plugin |
 | [0007](./docs/adr/0007-infrastructure-environment-segregation.md) | Infrastructure Environment Segregation |
 | [0008](./docs/adr/0008-purchase-item-product-association.md) | PurchaseItem–Product Association Ownership |
+| [0009](./docs/adr/0009-type-safe-sql-query-builder-persistence-strategy.md) | Type-Safe SQL Query Builder and Persistence Strategy (Kysely) |
 
 For the detailed domain-to-persistence mapping, see [`docs/domain-data-mapping.md`](./docs/domain-data-mapping.md).

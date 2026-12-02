@@ -25,6 +25,12 @@ We will use **Kysely** as the TypeScript SQL query builder for database access, 
 5. **Schema and migrations:** PostgreSQL schema changes will be managed through version-controlled SQL migrations, executed and tracked using Kysely's migration facilities. The SQL migration history is the authoritative database schema change record. Kysely's TypeScript `Database` interface is a compile-time description of the database schema, not a second runtime schema definition and not a source of business rules. Where practical, types may be generated from database schema/migrations to reduce drift; generated types must remain Infrastructure-only.
 6. **Driver:** The PostgreSQL dialect will use the `pg` driver unless a documented technical requirement justifies changing it.
 7. **Testing:** Repository integration and contract tests must exercise the Kysely adapter against an isolated PostgreSQL database or isolated database instance/schema. The InMemory repository remains an interim development/test aid until real persistence is implemented; it is not a substitute for adapter integration tests. This decision refines the implementation target in ADR 007 without changing the domain or repository contracts.
+   * **Domain and Application Unit Tests:** Must remain independent of PostgreSQL and Kysely. Focused mocks or stubs may be used to isolate repository contracts where appropriate.
+   * **Repository Integration Tests:** Must exercise the production persistence adapter using an isolated PostgreSQL test database.
+   * **Repository Contract Tests:** Every active production repository adapter must satisfy the same repository behavior contracts.
+   * **BDD Integration Tests:** Scenarios involving persistence must execute against the production repository adapter and an isolated PostgreSQL environment.
+   * **In-Memory Implementations:** Temporary in-memory repositories may support early development but must not become a parallel long-term persistence strategy.
+
 8. **Cross-context isolation:** Kysely must not be used to bypass bounded-context ownership. Purchase and Catalog queries remain owned by their respective context adapters. Cross-context composition continues to follow ADR 002; no direct internal imports or shared persistence model are introduced.
 9. **No ORM adoption:** Prisma and Drizzle are not selected for the initial persistence implementation. Reconsider only if concrete requirements demonstrate that Kysely's query-builder approach creates material implementation or maintenance costs.
 

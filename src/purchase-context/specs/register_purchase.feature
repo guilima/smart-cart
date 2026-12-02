@@ -21,4 +21,4 @@ Feature: Register Grocery Purchase
     And I add an item described as "Milk" with quantity 1 UNIT, unit price 0.00 BRL and total price 0.00 BRL
     And the purchase receipt total is 0.00 BRL
     Then the purchase registration should be rejected
-    And the error should indicate that the unit price must be greater than zero
+    And the error should indicate that the purchase total amount must be required

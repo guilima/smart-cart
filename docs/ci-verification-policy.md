@@ -317,9 +317,9 @@ The same applicable contract tests must run against every active adapter impleme
 
 **Production Persistence Phase**
 
-When a production persistence layer and ORM are introduced:
+When the production persistence layer defined in ADR 009 is implemented:
 
-- The production repository adapter must receive adapter-level verification against an isolated local database instance or suitable ORM test facilities.
+- The Kysely repository adapter must receive adapter-level verification against an isolated PostgreSQL test database.
 - Mock-based tests may supplement these tests but must not be treated as proof of actual persistence behavior.
 - The long-term target is a single production repository adapter per aggregate.
 - The parallel in-memory repository implementation must be retired as the long-term repository strategy.

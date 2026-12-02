@@ -13,15 +13,16 @@ The Merchant record in Catalog represents the branch's current known registratio
 ### Merchant identity
 
 1. **Full CNPJ uniqueness:** Catalog identifies a Merchant branch by its complete 14-digit CNPJ (digits only), enforced as unique.
-2. **Branch identity:** Each complete CNPJ represents a distinct branch/merchant identity for price comparison, even when branches share the same eight-digit CNPJ root.
-3. **Derived CNPJ root:** The eight-digit CNPJ root may be derived at runtime to discover branches belonging to the same corporate root. It is not stored as a separate identity field.
-4. **No MerchantGroup requirement:** This decision does not introduce or require a `MerchantGroup` entity.
+2. **Required merchant name:** A Merchant must have a non-empty name to be registered in Catalog. The name represents the merchant's commercial identification and must not be treated as a unique identifier.
+3. **Branch identity:** Each complete CNPJ represents a distinct branch/merchant identity for price comparison, even when branches share the same eight-digit CNPJ root.
+4. **Derived CNPJ root:** The eight-digit CNPJ root may be derived at runtime to discover branches belonging to the same corporate root. It is not stored as a separate identity field.
+5. **No MerchantGroup requirement:** This decision does not introduce or require a `MerchantGroup` entity.
 
 ### Current Merchant profile
 
 1. **Current profile ownership:** Catalog stores the Merchant's current known address and geographic attributes as part of the Merchant profile.
 2. **On-ingestion resolution:** During NFC-e processing, the extracted complete CNPJ is used to find or create the Merchant.
-3. **Upsert behavior:** If the CNPJ already exists, Catalog performs an upsert of available, valid Merchant data. If it does not exist, Catalog creates the Merchant using the available source metadata.
+3. **Upsert behavior:** If the CNPJ already exists, Catalog performs an upsert of available, valid Merchant data. If it does not exist, Catalog creates the Merchant only when both the required merchant name and complete CNPJ are available and valid. Optional profile attributes, such as address and geographic information, may be absent at registration time.
 4. **Non-destructive updates:** An upsert must not replace known values with null, blank, malformed, or lower-confidence values.
 5. **Temporal evidence:** The transaction date and evidence provenance/quality must be considered when deciding whether incoming address data is sufficiently current to update the current Merchant profile. A delayed import of an older receipt must not roll the current profile back to an older address.
 6. **No temporal address history requirement:** Catalog does not maintain a `MerchantAddressHistory` entity as a requirement of this decision. Merchant address fields represent the current known profile.
@@ -66,3 +67,5 @@ Represent address components in structured fields where possible rather than onl
 * **Positive:** Old purchases remain useful for historical regional price analysis even after a branch relocates or closes.
 * **Positive:** Catalog does not need a `MerchantAddressHistory` entity as a prerequisite for this capability.
 * **Negative:** Delayed imports and conflicting address evidence require a deterministic update policy and provenance.
+* **Positive:** Every registered Merchant has the minimum required identity data: a non-empty name and a complete, unique 14-digit CNPJ.
+* **Negative:** Merchant registration must be rejected when the required name or complete CNPJ is missing or invalid, even when other source metadata is available.

@@ -13,13 +13,19 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "db:migrate": "tsx src/shared-kernel/infrastructure/database/run-migrations.ts"
   },
   "devDependencies": {
     "@amiceli/vitest-cucumber": "^8.0.0",
     "@types/node": "^24.19.4",
+    "@types/pg": "^8.23.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.0.5"
+  },
+  "dependencies": {
+    "kysely": "^0.29.9",
+    "pg": "^8.23.1"
   }
 }

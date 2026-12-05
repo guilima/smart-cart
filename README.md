@@ -50,6 +50,20 @@ Smart Cart is engineered as a **Modular Monolith** based on DDD and explicit Bou
 2. **Catalog Context (`src/catalog-context`):** Owns Merchant and Product identities, current Merchant profile data, product identity resolution, merchant-specific product references, and `PurchaseItemProductAssociation`. Catalog generates and owns `ProductId`; it also owns the association between a Catalog Product and a Purchase-owned `PurchaseItemId`.
 3. **Application Layer:** Orchestrates workflows and queries across contexts using explicit contracts. It does not make one context depend on another context's internal entities or persistence implementation.
 
+### 🧩 Shared Kernel
+
+The Shared Kernel contains a deliberately small set of concepts and
+reference data shared by multiple Bounded Contexts. It is not a separate
+business Bounded Context.
+
+The initial shared reference data includes supported currency codes
+(BRL, USD, EUR, GBP, and JPY). The Shared Kernel owns the currency
+reference table; consuming contexts reference it instead of maintaining
+independent currency lists.
+
+The Shared Kernel must not become a general-purpose container for
+unrelated utilities or concepts that are merely reused.
+
 ### 🔐 Identity & Ownership Rules
 
 * **Purchase identity:** Purchase generates and owns `PurchaseId` and a stable `PurchaseItemId` for each receipt line.
@@ -141,11 +155,15 @@ The technology decisions currently recorded for Smart Cart are:
 * **Backend Language:** [TypeScript](https://www.typescriptlang.org), used to support explicit contracts and strong boundaries between Bounded Contexts.
 * **Frontend:** [Flutter](https://flutter.dev) with Dart, targeting a shared iOS and Android mobile codebase.
 * **API Communication:** RESTful APIs with JSON contracts between the Flutter client and backend.
+* **Relational Database:** PostgreSQL, as defined in ADR 009.
+* **SQL Query Builder:** Kysely, restricted to Infrastructure adapters.
+* **PostgreSQL Driver:** `pg`.
+* **Database Schema Management:** Version-controlled SQL migrations are the authoritative schema change record. Shared Kernel migrations must run before context migrations that depend on them.
 * **Test Runner:** [Vitest](https://vitest.dev), used as the unified test runner.
 * **BDD Integration:** A Vitest Gherkin integration plugin maps `.feature` scenarios to TypeScript step definitions. The exact package and version must be verified when implementing the test harness.
-* **MVP Repository Strategy:** An ephemeral in-memory Purchase repository may be used during early domain modeling. The production target is a single repository adapter per aggregate, with tests exercising that adapter against an isolated persistence environment when introduced.
+* **Repository Strategy:** Domain/Application repository contracts remain technology-agnostic. Infrastructure adapters implement persistence using Kysely. Purchase and PurchaseItems must be persisted atomically. The in-memory repository remains an interim development/test aid.
 
-See [ADR 003](./docs/adr/0003-technology-stack.md), [ADR 006](./docs/adr/0006-automated-bdd-test-harness.md), and [ADR 007](./docs/adr/0007-infrastructure-environment-segregation.md) for the decisions and their scope.
+See [ADR 003](./docs/adr/0003-technology-stack.md), [ADR 006](./docs/adr/0006-automated-bdd-test-harness.md), [ADR 007](./docs/adr/0007-infrastructure-environment-segregation.md), [ADR 009](./docs/adr/0009-type-safe-sql-query-builder-persistence-strategy.md), and [ADR 010](./docs/adr/0010-shared-kernel-currency-reference.md) for the decisions and their scope.
 
 ### 🧪 Verification Workflow
 
@@ -192,11 +210,24 @@ smart-cart/
 │   ├── apps/                            # Client Applications
 │   │   └── smart_cart_mobile/           # Flutter/Dart cross-platform mobile application
 │   │
+│   ├── shared-kernel/                    # Small set of explicitly shared domain concepts and reference data
+│   │   └── infrastructure/
+│   │       ├── database/
+│   │       │   ├── Database.ts                 # Defines the database schema for Kysely's static typing.
+│   │       │   ├── KyselyDatabase.ts           # Configures the Kysely instance with the PostgreSQL dialect.
+│   │       │   ├── PostgresConnection.ts       # Creates the PostgreSQL connection pool using DATABASE_URL.
+│   │       │   └── run-migrations.ts           # Executes pending database migrations using Kysely's Migrator.
+│   │       └── migrations/              # Shared reference-data migrations
+│   │           ├── SqlMigrationProvider.ts     # Loads SQL migration files for Kysely's Migrator.
+│   │           └── 001_shared_kernel_create_currencies.sql  # Creates and seeds the supported currencies table.
+│   │
 │   ├── purchase-context/                # Purchase Bounded Context
 │   │   ├── specs/                       # Gherkin feature files defining purchase business behavior
 │   │   ├── domain/                      # Purchase entities, value objects, and domain rules
 │   │   ├── application/                 # Purchase use cases, application services, and DTO contracts
 │   │   └── infrastructure/              # Purchase persistence adapters and external technical integrations
+│   │       └── migrations/              # Purchase-owned SQL migrations
+│   │           └── 002_purchase_create_purchases.sql
 │   │
 │   └── catalog-context/                 # Catalog Bounded Context
 │       ├── specs/                       # Gherkin feature files defining catalog and identity-resolution behavior
@@ -222,43 +253,59 @@ smart-cart/
 
 ## 🚀 Getting Started Locally
 
-Follow the repository's configured toolchain to initialize the local development environment. The commands below reflect the documented Node.js/mise and npm workflow; run them from the repository root.
+Follow the repository's configured toolchain to initialize the local development environment. Run the commands from the repository root.
 
 ### 1. Initialize the Environment Runtime
 
-If the repository includes a `.mise.toml` configuration and `mise` is installed globally:
-
 ```bash
-# Trust the project setup configuration
 mise trust
 
-# Install the configured runtime versions
 mise install
 ```
 
 ### 2. Install Dependencies
 
-Use the lockfile-based clean installation when the repository contains a compatible npm lockfile:
-
 ```bash
 npm ci
 ```
 
-### 3. Run the Automated Test Harness
+### 3. Configure the Database
 
-Execute the configured test script:
+Smart Cart uses PostgreSQL as its relational database.
+
+Create a local .env file based on .env.example and configure the database connection:
 
 ```bash
-npm run test
+DATABASE_URL=postgresql://smart_cart_app:<PASSWORD>@127.0.0.1:5434/smart_cart_dev
 ```
 
-For continuous Test-Driven Development (TDD), if the watch script is configured:
+The PostgreSQL database and application role must exist before running migrations.
+
+### 4. Run Database Migrations
+
+```bash
+npm run db:migrate
+```
+
+> **Note:** The repository's `mise.toml`, `package.json`, and lockfile are the source of truth for exact versions and available commands. SQL migration files are the authoritative database schema definition. The migration runner uses Kysely to discover, order, execute, and track migrations. Shared Kernel migrations must run before context migrations that depend on them. Migration filenames use a zero-padded numeric prefix to establish their order.
+
+### 5. Run Automated Tests
+
+```bash
+npm test
+```
+
+For continuous execution during development:
 
 ```bash
 npm run test:watch
 ```
 
-> **Note:** This README documents the intended workflow, not a guarantee that every configuration file or script is already present in every checkout. The repository's `.mise.toml`, `package.json`, and lockfile are the source of truth for exact versions and available commands.
+### 6. Verify TypeScript
+
+```bash
+npm run typecheck
+```
 
 ---
 
@@ -277,5 +324,6 @@ The architectural decisions are maintained as a sequential, reviewable record:
 | [0007](./docs/adr/0007-infrastructure-environment-segregation.md) | Infrastructure Environment Segregation |
 | [0008](./docs/adr/0008-purchase-item-product-association.md) | PurchaseItem–Product Association Ownership |
 | [0009](./docs/adr/0009-type-safe-sql-query-builder-persistence-strategy.md) | Type-Safe SQL Query Builder and Persistence Strategy (Kysely) |
+| [0010](./docs/adr/0010-shared-kernel-currency-reference.md) | Shared Kernel Currency Reference Data |
 
 For the detailed domain-to-persistence mapping, see [`docs/domain-data-mapping.md`](./docs/domain-data-mapping.md).

@@ -1,9 +1,32 @@
 # Domain to Data Mapping
 
 ## 1. Context Separation
-Physical persistence is separated by bounded context. Cross-context relationships use opaque identifiers and application contracts, not database foreign keys across context boundaries.
+Each bounded context owns its business data and persistence model.
 
-## 2. Catalog Context
+Relationships between business entities owned by different bounded contexts must not be enforced through database foreign keys. These relationships use opaque identifiers and application-level contracts, preserving the independence of each context.
+
+The Shared Kernel is an explicit exception for shared reference data. Bounded contexts may reference Shared Kernel tables through database foreign keys when appropriate. For example, Purchase may reference `currencies.code` to ensure that persisted currency codes belong to the supported set.
+
+This exception applies only to shared reference data owned by the Shared Kernel. It does not allow direct foreign key relationships between Purchase and Catalog business tables.
+
+## 2. Shared Kernel
+
+### `currencies`
+
+| Column | Type | Key | Description |
+|---|---|---|---|
+| `code` | VARCHAR(3) | PK | Supported currency code |
+
+The initial supported currency codes are BRL, USD, EUR, GBP, and JPY.
+The table is maintained by the Shared Kernel and referenced by contexts
+that persist monetary values.
+
+The database validates the three-uppercase-letter format and restricts
+references to codes registered in this table. The initial list represents
+the currencies supported by Smart Cart; it is not the complete ISO 4217
+catalog.
+
+## 3. Catalog Context
 
 ### `products`
 | Column | Type | Key | Description |
@@ -47,46 +70,49 @@ CNPJ root is derived from the complete CNPJ and is not stored as a separate merc
 
 The initial model allows one current confirmed Product association per PurchaseItem. A future audited reassignment/history model may replace this if the business requires multiple resolution versions. The association table has no cross-context foreign key to Purchase.
 
-## 3. Purchase Context
+## 4. Purchase Context
 
 ### `purchases`
 
 | Column | Type | Key | Description |
 |---|---|---|---|
-| `id` | VARCHAR(64) | PK | PurchaseId |
-| `user_id` | VARCHAR(64) | | Owner identifier |
-| `merchant_id` | VARCHAR(64) | | Opaque Catalog MerchantId |
-| `purchase_date` | TIMESTAMP | | Transaction date/time |
-| `total_amount` | DECIMAL(10,2) | | Total amount reported by the purchase source document |
-| `status` | VARCHAR(50) | | Processing/registration state |
-| `source` | VARCHAR(50) | | Registration channel through which the Purchase was captured, e.g. NFC-e, website, manual. |
-| `street` | VARCHAR(255) | | Historical transaction location |
-| `number` | VARCHAR(30) | | Historical transaction location |
-| `complement` | VARCHAR(100) | | Historical transaction location |
-| `district` | VARCHAR(100) | | Historical transaction location |
-| `city` | VARCHAR(100) | | Historical transaction location |
-| `state` | CHAR(2) | | Historical transaction location |
-| `postal_code` | VARCHAR(8) | | Historical transaction location |
-| `country` | VARCHAR(2) | | Historical transaction location |
-| `created_at` | TIMESTAMP | | Time the Purchase record was created in the system |
+| `id` | UUID | PK | PurchaseId |
+| `user_id` | UUID | | Owner identifier |
+| `merchant_id` | UUID | | Opaque Catalog MerchantId |
+| `purchase_date` | TIMESTAMPTZ | | Transaction date/time |
+| `created_at` | TIMESTAMPTZ | | Time the Purchase record was created in the system |
+| `total_amount` | DECIMAL(10,2) | CHECK >= 0 | Total amount reported by the purchase source document |
+| `currency` | VARCHAR(3) | FK -> currencies.code | Currency of the purchase total |
+| `status` | VARCHAR(50) | CHECK | Processing/registration state: Draft or Registered |
+| `source` | VARCHAR(50) | CHECK | Registration channel: NFC_E, WEBSITE, or MANUAL |
+| `street` | TEXT | | Historical transaction location |
+| `number` | TEXT | | Historical transaction location |
+| `complement` | TEXT | | Historical transaction location |
+| `district` | TEXT | | Historical transaction location |
+| `city` | TEXT | | Historical transaction location |
+| `state` | TEXT | | Historical transaction location |
+| `postal_code` | TEXT | | Historical transaction location |
+| `country` | TEXT | | Historical transaction location |
 
 The address fields (street, number, complement, district, city, state, postal_code, and country) represent a deliberate, immutable snapshot of the location stated or associated with the transaction, preferably extracted from the NFC-e when available. They are independent of the current Merchant profile in Catalog and are authoritative for historical geographic price analysis. Updating the Merchant address must never update this historical snapshot. Unknown fields remain null and must not be inferred. Historical location corrections require an explicit, auditable process.
 
 ### `purchase_items`
 | Column | Type | Key | Description |
 |---|---|---|---|
-| `id` | VARCHAR(64) | PK | PurchaseItemId, unique per receipt line |
-| `purchase_id` | VARCHAR(64) | FK | Parent Purchase |
-| `original_description` | VARCHAR(255) | | Source description preserved as imported |
+| `id` | UUID | PK | PurchaseItemId, unique per receipt line |
+| `purchase_id` | UUID | FK -> purchases.id | Parent Purchase; ON DELETE CASCADE |
+| `original_description` | VARCHAR(255) | NOT NULL | Source description preserved as imported |
 | `merchant_sku` | VARCHAR(100) | | Merchant-specific item code, when present |
-| `quantity` | DECIMAL(10,3) | | Purchased quantity |
-| `quantity_unit` | VARCHAR(20)| | Unit of measurement (UNIT, KG, G, L, ML) |
-| `unit_price` | DECIMAL(10,2) | | Unit price paid |
-| `total_price` | DECIMAL(10,2) | | Total price paid |
+| `quantity` | DECIMAL(10,3) | CHECK > 0 | Purchased quantity |
+| `quantity_unit` | VARCHAR(20) | CHECK | Unit of measurement (UNIT, KG, G, L, ML) |
+| `unit_price` | DECIMAL(10,2) | CHECK > 0 | Unit price paid |
+| `unit_price_currency` | VARCHAR(3) | FK -> currencies.code | Currency of unit price |
+| `total_price` | DECIMAL(10,2) | CHECK >= 0 | Total price paid |
+| `total_price_currency` | VARCHAR(3) | FK -> currencies.code | Currency of line total |
 
 `purchase_items` does not need a `product_id` column under ADR 008. Product identity is obtained through Catalog's association contract.
 
-## 4. Cross-context query orchestration
+## 5. Cross-context query orchestration
 
 ### Product-centric history
 1. Catalog resolves ProductId to associated PurchaseItemIds.
@@ -100,5 +126,5 @@ The address fields (street, number, complement, district, city, state, postal_co
 4. Purchase retrieves observations.
 5. Application filters by date and geographic scope and normalizes comparable units.
 
-## 5. Immutability
+## 6. Immutability
 After registration, Purchase and PurchaseItem historical facts are locked. Catalog association records are separate enrichment and do not modify the source transaction. Corrections to receipt facts follow the project's explicit correction/reversal policy; identity association corrections follow Catalog's association audit policy.

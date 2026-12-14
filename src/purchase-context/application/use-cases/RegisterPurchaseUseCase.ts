@@ -18,7 +18,7 @@
  * - Purchase and PurchaseItem domain entities
  */
 
-import { randomUUID } from 'node:crypto';
+import type { IIdGenerator } from '../ports/IIdGenerator.js';
 
 import {
   Purchase,
@@ -49,7 +49,8 @@ import type {
  */
 export class RegisterPurchaseUseCase {
   constructor(
-    private readonly purchaseRepository: IPurchaseRepository
+    private readonly purchaseRepository: IPurchaseRepository,
+    private readonly idGenerator: IIdGenerator
   ) {}
 
   /**
@@ -67,7 +68,7 @@ export class RegisterPurchaseUseCase {
 
     // ===== CREATE PURCHASE =====
 
-    const purchaseId = randomUUID() as PurchaseId;
+    const purchaseId = this.idGenerator.generate() as PurchaseId;
     const merchantId = inputDTO.merchantId as MerchantId;
 
     const purchase: Purchase = Purchase.create(
@@ -83,7 +84,7 @@ export class RegisterPurchaseUseCase {
     // ===== ASSEMBLE PURCHASE ITEMS =====
 
     for (const itemDTO of inputDTO.items) {
-      const itemId = randomUUID() as PurchaseItemId;
+      const itemId = this.idGenerator.generate() as PurchaseItemId;
 
       const item = PurchaseItem.create(
         itemId,

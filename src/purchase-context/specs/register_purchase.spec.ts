@@ -3,6 +3,7 @@ import { loadFeature, describeFeature } from '@amiceli/vitest-cucumber';
 import { expect } from 'vitest';
 
 import { RegisterPurchaseUseCase } from '../application/use-cases/RegisterPurchaseUseCase.js';
+import { FakeIdGenerator } from './support/FakeIdGenerator.js';
 import { InMemoryPurchaseRepository } from './support/InMemoryPurchaseRepository.js';
 import type {
   RegisterPurchaseInputDTO,
@@ -16,6 +17,7 @@ const feature = await loadFeature('./src/purchase-context/specs/register_purchas
 // Test Harness State Container (Isolated per scenario run)
 describeFeature(feature, ({ BeforeEachScenario, Background, Scenario }) => {
   let purchaseRepository: InMemoryPurchaseRepository;
+  let idGenerator: FakeIdGenerator;
   let useCase: RegisterPurchaseUseCase;
   let inputDTO: RegisterPurchaseInputDTO;
   let executionResult!: RegisterPurchaseOutputDTO;
@@ -29,7 +31,11 @@ describeFeature(feature, ({ BeforeEachScenario, Background, Scenario }) => {
   // Clean state before every single scenario runs
   BeforeEachScenario(() => {
     purchaseRepository = new InMemoryPurchaseRepository();
-    useCase = new RegisterPurchaseUseCase(purchaseRepository);
+    idGenerator = new FakeIdGenerator();
+    useCase = new RegisterPurchaseUseCase(
+      purchaseRepository,
+      idGenerator
+    );
     executionError = null;
   });
 

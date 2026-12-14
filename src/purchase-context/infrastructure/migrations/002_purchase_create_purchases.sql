@@ -8,7 +8,7 @@ CREATE TABLE purchases (
     created_at TIMESTAMPTZ NOT NULL,
 
     total_amount DECIMAL(10, 2) NOT NULL
-        CHECK (total_amount >= 0),
+        CHECK (total_amount > 0),
 
     currency VARCHAR(3) NOT NULL
         REFERENCES currencies (code),

@@ -3,8 +3,11 @@ import { loadFeature, describeFeature } from '@amiceli/vitest-cucumber';
 import { expect } from 'vitest';
 
 import { RegisterPurchaseUseCase } from '../application/use-cases/RegisterPurchaseUseCase.js';
-import { InMemoryPurchaseRepository } from '../infrastructure/repositories/InMemoryPurchaseRepository.js';
-import type { RegisterPurchaseInputDTO } from '../application/dtos/RegisterPurchaseDTO.js';
+import { InMemoryPurchaseRepository } from './support/InMemoryPurchaseRepository.js';
+import type {
+  RegisterPurchaseInputDTO,
+  RegisterPurchaseOutputDTO,
+} from '../application/dtos/RegisterPurchaseDTO.js';
 
 import type { UserId } from '../domain/entities/Purchase.js';
 
@@ -15,8 +18,8 @@ describeFeature(feature, ({ BeforeEachScenario, Background, Scenario }) => {
   let purchaseRepository: InMemoryPurchaseRepository;
   let useCase: RegisterPurchaseUseCase;
   let inputDTO: RegisterPurchaseInputDTO;
-  let executionResult: any;
-  let executionError: any;
+  let executionResult!: RegisterPurchaseOutputDTO;
+  let executionError: unknown;
 
   // Test-only trusted execution context.
   // In a real application, this would be provided by the authentication layer,
@@ -27,7 +30,6 @@ describeFeature(feature, ({ BeforeEachScenario, Background, Scenario }) => {
   BeforeEachScenario(() => {
     purchaseRepository = new InMemoryPurchaseRepository();
     useCase = new RegisterPurchaseUseCase(purchaseRepository);
-    executionResult = null;
     executionError = null;
   });
 
@@ -177,7 +179,7 @@ describeFeature(feature, ({ BeforeEachScenario, Background, Scenario }) => {
       // Execute the Use Case and capture the expected domain validation failure.
       try {
         await useCase.execute(inputDTO, userId);
-      } catch (error: any) {
+      } catch (error: unknown) {
         executionError = error;
       }
 
@@ -185,10 +187,12 @@ describeFeature(feature, ({ BeforeEachScenario, Background, Scenario }) => {
       expect(executionError).not.toBeNull();
     });
 
-    And('the error should indicate that the purchase total amount must be required', async () => {
+    And('the error should indicate that the unit price must be greater than zero', async () => {
       // Verifying the expected domain error message.
-      expect(executionError.message).toBe(
-        'A valid purchase total amount is required'
+      expect(executionError).toBeInstanceOf(Error);
+      const error = executionError as Error;
+      expect(error.message).toBe(
+        'The unit price of the product must be a finite number greater than zero'
       );
     });
   });

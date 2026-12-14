@@ -19,6 +19,6 @@ Feature: Register Grocery Purchase
   Scenario: Reject a purchase item with an invalid unit price
     When I register a purchase at merchant "merchant-apple-123"
     And I add an item described as "Milk" with quantity 1 UNIT, unit price 0.00 BRL and total price 0.00 BRL
-    And the purchase receipt total is 0.00 BRL
+    And the purchase receipt total is 1.00 BRL
     Then the purchase registration should be rejected
-    And the error should indicate that the purchase total amount must be required
+    And the error should indicate that the unit price must be greater than zero

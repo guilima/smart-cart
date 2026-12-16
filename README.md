@@ -325,5 +325,6 @@ The architectural decisions are maintained as a sequential, reviewable record:
 | [0008](./docs/adr/0008-purchase-item-product-association.md) | PurchaseItem–Product Association Ownership |
 | [0009](./docs/adr/0009-type-safe-sql-query-builder-persistence-strategy.md) | Type-Safe SQL Query Builder and Persistence Strategy (Kysely) |
 | [0010](./docs/adr/0010-shared-kernel-currency-reference.md) | Shared Kernel Currency Reference Data |
+| [0011](./docs/adr/0011-rest-api-framework-selection-hono.md) | REST API Framework Selection (Hono) |
 
 For the detailed domain-to-persistence mapping, see [`docs/domain-data-mapping.md`](./docs/domain-data-mapping.md).

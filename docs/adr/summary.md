@@ -16,3 +16,4 @@ This directory contains the sequential log of architectural and technical decisi
 | 0008 | [Purchase Item–Product Association Ownership](./0008-purchase-item-product-association.md) | Approved | 2026-11-25 |
 | 0009 | [Type-Safe SQL Query Builder and Persistence Strategy (Kysely)](./0009-type-safe-sql-query-builder-persistence-strategy.md) | Approved | 2026-11-30 |
 | 0010 | [Shared Kernel Currency Reference Data](./0010-shared-kernel-currency-reference.md) | Approved | 2026-12-04 |
+| 0011 | [REST API Framework Selection (Hono)](./0011-rest-api-framework-selection-hono.md) | Accepted | 2026-12-16 |
